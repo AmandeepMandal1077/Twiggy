@@ -1,0 +1,28 @@
+{
+  "name": "Twiggy",
+  "version": "1.0.0",
+  "description": "",
+  "main": "index.js",
+  "scripts": {
+    "shared:build": "pnpm --filter @twiggy/shared build",
+    "dev": "pnpm shared:build && pnpm --parallel --filter \"@twiggy/*\" dev",
+    "build": "pnpm shared:build && pnpm --filter @twiggy/api build",
+    "db:generate": "pnpm --filter @twiggy/api db:generate",
+    "db:migrate": "pnpm --filter @twiggy/api db:migrate",
+    "seed": "pnpm shared:build && pnpm --filter @twiggy/api seed",
+    "test": "pnpm shared:build && pnpm --filter @twiggy/api test",
+    "eval": "pnpm shared:build && pnpm --filter @twiggy/eval run start"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "devEngines": {
+    "packageManager": {
+      "name": "pnpm",
+      "version": "11.24.0",
+      "onFail": "download"
+    }
+  },
+  "packageManager": "pnpm@11.24.0",
+  "type": "module"
+}
