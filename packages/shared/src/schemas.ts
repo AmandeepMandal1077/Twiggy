@@ -139,6 +139,29 @@ export const searchRestaurantsInputSchema = z.object({
   offset: z.number().int().min(0).optional().default(0),
 });
 
+export const restaurantSearchQuerySchema = z.object({
+  q: z.string().trim().min(1).max(120).optional(),
+  cuisine: cuisineSchema.optional(),
+  veg: z.boolean().optional(),
+  max_price: z.coerce.number().int().positive().optional(),
+  min_rating: z.coerce.number().min(0).max(5).optional(),
+  max_eta: z.coerce.number().int().positive().optional(),
+  min_spice: z.coerce.number().int().min(0).max(5).optional(),
+  max_spice: z.coerce.number().int().min(0).max(5).optional(),
+  open_now: z.boolean().optional().default(true),
+  avoid_allergens: z.array(z.string().trim().min(1).max(50)).optional(),
+  limit: z.coerce.number().int().min(1).max(20).optional().default(10),
+  offset: z.coerce.number().int().min(0).optional().default(0),
+});
+
+export const menuQuerySchema = z.object({
+  veg: z.boolean().optional(),
+  max_price: z.coerce.number().int().positive().optional(),
+  min_spice: z.coerce.number().int().min(0).max(5).optional(),
+  max_spice: z.coerce.number().int().min(0).max(5).optional(),
+  avoid_allergens: z.array(z.string().trim().min(1).max(50)).optional(),
+});
+
 export const searchRestaurantsOutputSchema = z.object({
   restaurants: z.array(restaurantSummarySchema),
   hidden_dish_count: z.number().int().min(0),
