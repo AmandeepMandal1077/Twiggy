@@ -36,8 +36,10 @@ function checkEvalRateLimit(ip: string): boolean {
 }
 
 export const authRouter: RouterType = Router();
+export const meRouter: RouterType = Router();
+export const evalRouter: RouterType = Router();
 
-authRouter.post("/api/auth/signup", async (req, res, next) => {
+authRouter.post("/signup", async (req, res, next) => {
   try {
     const parsed = signupInputSchema.parse(req.body);
     const result = await authService.signup(parsed);
@@ -47,7 +49,7 @@ authRouter.post("/api/auth/signup", async (req, res, next) => {
   }
 });
 
-authRouter.post("/api/auth/login", async (req, res, next) => {
+authRouter.post("/login", async (req, res, next) => {
   try {
     const parsed = loginInputSchema.parse(req.body);
     const result = await authService.login(parsed);
@@ -57,7 +59,7 @@ authRouter.post("/api/auth/login", async (req, res, next) => {
   }
 });
 
-authRouter.post("/api/auth/logout", requireAuth, async (req, res, next) => {
+authRouter.post("/logout", requireAuth, async (req, res, next) => {
   try {
     await authService.logout(req.tokenId!);
     res.status(204).send();
@@ -66,14 +68,14 @@ authRouter.post("/api/auth/logout", requireAuth, async (req, res, next) => {
   }
 });
 
-authRouter.get("/api/me", requireAuth, (req, res) => {
+meRouter.get("/", requireAuth, (req, res) => {
   res.status(200).json({
     user: authService.serializeUser(req.user!),
     profile: authService.serializeProfile(req.profile!),
   });
 });
 
-authRouter.put("/api/me/profile", requireAuth, async (req, res, next) => {
+meRouter.put("/profile", requireAuth, async (req, res, next) => {
   try {
     if (
       req.body &&
@@ -99,7 +101,7 @@ authRouter.put("/api/me/profile", requireAuth, async (req, res, next) => {
   }
 });
 
-authRouter.post("/api/me/mcp-token", requireAuth, async (req, res, next) => {
+meRouter.post("/mcp-token", requireAuth, async (req, res, next) => {
   try {
     const parsed = mcpTokenCreateInputSchema.parse(req.body ?? {});
     const result = await authService.createMcpToken(req.user!.id, parsed.label);
@@ -109,7 +111,7 @@ authRouter.post("/api/me/mcp-token", requireAuth, async (req, res, next) => {
   }
 });
 
-authRouter.post("/api/eval/token", async (req, res, next) => {
+evalRouter.post("/token", async (req, res, next) => {
   try {
     if (!env.ENABLE_EVAL_ENDPOINT) {
       throw new AppError(

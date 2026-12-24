@@ -2,10 +2,12 @@ import express, { type Express } from "express";
 import { AppError } from "@twiggy/shared";
 import { checkDbHealth } from "./db/index.js";
 import { env } from "./env.js";
+import { mcpRouter } from "./mcp/mcp.routes.js";
 import { errorHandler } from "./middleware/error-handler.js";
-import { authRouter } from "./routes/auth.routes.js";
+import { authRouter, evalRouter, meRouter } from "./routes/auth.routes.js";
 import { cartRouter } from "./routes/cart.routes.js";
 import { catalogRouter } from "./routes/catalog.routes.js";
+import { orderRouter } from "./routes/order.routes.js";
 
 const OPENAPI_SPEC = {
   openapi: "3.0.3",
@@ -40,11 +42,27 @@ const OPENAPI_SPEC = {
     },
     "/api/cart/items": { post: { summary: "Add or update cart item" } },
     "/api/cart/items/{dishId}": { delete: { summary: "Remove cart item" } },
+    "/api/orders/preview": {
+      post: { summary: "Validate cart and issue confirmation preview" },
+    },
+    "/api/orders": {
+      post: { summary: "Place order from valid confirmation id" },
+      get: { summary: "List recent user orders" },
+    },
+    "/api/orders/{id}": {
+      get: { summary: "Track and lazily advance an order" },
+    },
+    "/api/orders/{id}/cancel": {
+      post: { summary: "Cancel order while PLACED or ACCEPTED" },
+    },
+    "/mcp": {
+      post: { summary: "Stateless Streamable HTTP MCP endpoint" },
+    },
   },
 };
 
 /**
- * @desc Constructs and configures the Express application with CORS, health, OpenAPI, REST routes, and error handling.
+ * @desc Constructs and configures the Express application with CORS, health, OpenAPI, REST routes, MCP endpoint, and error handling.
  * @input None.
  * @response Configured Express application instance.
  */
@@ -67,7 +85,11 @@ export function createApp(): Express {
       "Access-Control-Allow-Methods",
       "GET,POST,PUT,DELETE,OPTIONS",
     );
-    res.setHeader("Access-Control-Allow-Headers", "Content-Type,Authorization");
+    res.setHeader(
+      "Access-Control-Allow-Headers",
+      "Content-Type,Authorization,Accept,MCP-Protocol-Version",
+    );
+    res.setHeader("Access-Control-Expose-Headers", "WWW-Authenticate");
     if (req.method === "OPTIONS") {
       res.status(204).send();
       return;
@@ -86,17 +108,19 @@ export function createApp(): Express {
     res.status(200).json(OPENAPI_SPEC);
   });
 
-  app.use(authRouter);
-  app.use(catalogRouter);
-  app.use(cartRouter);
+  app.use("/api/auth", authRouter);
+  app.use("/api/me", meRouter);
+  app.use("/api/eval", evalRouter);
+  app.use("/api/restaurants", catalogRouter);
+  app.use("/api/cart", cartRouter);
+  app.use("/api/orders", orderRouter);
+  app.use("/mcp", mcpRouter);
 
   app.use((_req, _res, next) => {
     next(
-      new AppError(
-        "NOT_FOUND",
-        "Requested route was not found.",
-        { hint: "Inspect GET /openapi.json for available endpoints." },
-      ),
+      new AppError("NOT_FOUND", "Requested route was not found.", {
+        hint: "Inspect GET /openapi.json for available endpoints.",
+      }),
     );
   });
 

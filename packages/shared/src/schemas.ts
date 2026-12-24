@@ -214,6 +214,9 @@ export const cartItemSchema = z.object({
   line_total_inr: z.number().int().positive(),
   spice_level: z.number().int().min(0).max(5),
   veg_type: vegTypeSchema,
+  jain_friendly: z.boolean(),
+  allergens: z.array(z.string()),
+  prep_time_min: z.number().int().positive(),
 });
 
 export const cartOutputSchema = z.object({
@@ -253,6 +256,7 @@ export const previewOrderOutputSchema = z.object({
   over_default_budget: z.boolean(),
   requires_reconfirm: z.boolean(),
   reconfirm_reasons: z.array(reconfirmReasonSchema),
+  warnings: z.array(warningCodeSchema),
 });
 
 export const placeOrderInputSchema = z.object({
@@ -282,6 +286,7 @@ export const orderOutputSchema = z.object({
   items: z.array(orderItemSchema),
   total_inr: z.number().int().min(0),
   eta_minutes: z.number().int().positive(),
+  remaining_eta_min: z.number().int().min(0),
   estimated_delivery_at: z.string(),
   status_history: z.array(orderStatusHistoryEntrySchema),
   cancellable: z.boolean(),

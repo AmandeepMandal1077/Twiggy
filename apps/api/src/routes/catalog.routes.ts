@@ -40,7 +40,7 @@ function parseOptionalBoolean(value: unknown): boolean | undefined {
 
 export const catalogRouter: RouterType = Router();
 
-catalogRouter.get("/api/restaurants", requireAuth, async (req, res, next) => {
+catalogRouter.get("/", requireAuth, async (req, res, next) => {
   try {
     const parsed = restaurantSearchQuerySchema.parse({
       ...req.query,
@@ -71,7 +71,7 @@ catalogRouter.get("/api/restaurants", requireAuth, async (req, res, next) => {
 });
 
 catalogRouter.get(
-  "/api/restaurants/:id",
+  "/:id",
   requireAuth,
   async (req, res, next) => {
     try {
@@ -87,7 +87,7 @@ catalogRouter.get(
 );
 
 catalogRouter.get(
-  "/api/restaurants/:id/menu",
+  "/:id/menu",
   requireAuth,
   async (req, res, next) => {
     try {

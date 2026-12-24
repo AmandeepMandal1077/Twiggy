@@ -1,5 +1,10 @@
 import { and, eq } from "drizzle-orm";
-import { AppError, CITY_CENTROIDS, type VegType } from "@twiggy/shared";
+import {
+  AppError,
+  CITY_CENTROIDS,
+  type CartOutput,
+  type VegType,
+} from "@twiggy/shared";
 import { db } from "../db/index.js";
 import { cartItems, carts, dishes, restaurants } from "../db/schema.js";
 import type { UserProfileRecord } from "./auth.service.js";
@@ -9,32 +14,7 @@ import { guardrailService } from "./guardrail.service.js";
 
 export type CartWarning = "OUT_OF_AREA" | "ALLERGEN_UNMODELLED";
 
-export interface CartResponse {
-  restaurant: {
-    id: string;
-    name: string;
-    city: string;
-    is_open: boolean;
-  } | null;
-  items: Array<{
-    dish_id: string;
-    name: string;
-    unit_price_inr: number;
-    quantity: number;
-    line_total_inr: number;
-    spice_level: number;
-    veg_type: VegType;
-    jain_friendly: boolean;
-    allergens: string[];
-    prep_time_min: number;
-  }>;
-  subtotal_inr: number;
-  total_inr: number;
-  eta_minutes: number;
-  budget_inr: number;
-  over_default_budget: boolean;
-  warnings: CartWarning[];
-}
+export type CartResponse = CartOutput;
 
 export interface AddToCartInput {
   dish_id: string;
@@ -58,7 +38,7 @@ function buildEmptyCart(
     items: [],
     subtotal_inr: 0,
     total_inr: 0,
-    eta_minutes: 0,
+    eta_minutes: null,
     budget_inr: profile.defaultBudgetInr,
     over_default_budget: false,
     warnings,

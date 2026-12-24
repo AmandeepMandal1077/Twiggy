@@ -25,6 +25,7 @@
     "typescript": "^7.1.2"
   },
   "dependencies": {
+    "@modelcontextprotocol/sdk": "^1.32.3",
     "@twiggy/shared": "workspace:*",
     "dotenv": "^18.0.10",
     "drizzle-orm": "^0.45.4",
