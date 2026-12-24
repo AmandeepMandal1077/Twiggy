@@ -5,7 +5,7 @@ import { cartService } from "../services/cart.service.js";
 
 export const cartRouter: RouterType = Router();
 
-cartRouter.get("/api/cart", requireAuth, async (req, res, next) => {
+cartRouter.get("/", requireAuth, async (req, res, next) => {
   try {
     const cart = await cartService.getCart(req.user!.id, req.profile!);
     res.status(200).json(cart);
@@ -14,7 +14,7 @@ cartRouter.get("/api/cart", requireAuth, async (req, res, next) => {
   }
 });
 
-cartRouter.post("/api/cart/items", requireAuth, async (req, res, next) => {
+cartRouter.post("/items", requireAuth, async (req, res, next) => {
   try {
     const parsed = addToCartInputSchema.parse(req.body);
     const cart = await cartService.addOrUpdateItem(
@@ -29,7 +29,7 @@ cartRouter.post("/api/cart/items", requireAuth, async (req, res, next) => {
 });
 
 cartRouter.delete(
-  "/api/cart/items/:dishId",
+  "/items/:dishId",
   requireAuth,
   async (req, res, next) => {
     try {
@@ -45,7 +45,7 @@ cartRouter.delete(
   },
 );
 
-cartRouter.delete("/api/cart", requireAuth, async (req, res, next) => {
+cartRouter.delete("/", requireAuth, async (req, res, next) => {
   try {
     const cart = await cartService.clearCart(req.user!.id, req.profile!);
     res.status(200).json(cart);
