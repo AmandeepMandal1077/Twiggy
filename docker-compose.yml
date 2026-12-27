@@ -43,5 +43,27 @@ services:
       - /app/apps/api/node_modules
       - /app/packages/shared/node_modules
 
+  web:
+    build:
+      context: .
+      dockerfile: apps/web/Dockerfile
+      target: dev
+    restart: unless-stopped
+    env_file:
+      - .env
+    environment:
+      API_URL: http://api:3001
+      COOKIE_SECURE: "false"
+    ports:
+      - "3000:3000"
+    depends_on:
+      - api
+    volumes:
+      - .:/app
+      - /app/node_modules
+      - /app/apps/web/node_modules
+      - /app/packages/shared/node_modules
+      - /app/apps/web/.next
+
 volumes:
   postgres_data:

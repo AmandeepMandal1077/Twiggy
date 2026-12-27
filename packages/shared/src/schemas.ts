@@ -190,6 +190,9 @@ export const getMenuOutputSchema = z.object({
   }),
   dishes: z.array(dishOutputSchema),
   hidden_dish_count: z.number().int().min(0),
+  hidden_dishes: z.array(
+    z.object({ name: z.string(), reason: z.string() }),
+  ),
 });
 
 export const addToCartInputSchema = z.object({
