@@ -5,6 +5,14 @@ import {
 } from "./lib.mjs";
 
 const run = new TestRun("phase2");
+
+function resolveApiContainer() {
+  if (process.env.API_CONTAINER) return process.env.API_CONTAINER;
+  const out = execFileSync("docker", ["ps", "--format", "{{.Names}}\t{{.Ports}}"], { encoding: "utf8" });
+  const line = out.split(/\r?\n/).find((l) => l.includes(":3001->3001"));
+  if (!line) throw new Error("No running container publishes port 3001; set API_CONTAINER");
+  return line.split("\t")[0].trim();
+}
 const { restaurants, rById, dById } = loadDataset();
 const city = "Bengaluru";
 
@@ -244,7 +252,7 @@ await run.test("order lifecycle PLACED→ACCEPTED→PREPARING→OUT_FOR_DELIVERY
     if (!restarted && local && (last.status === "ACCEPTED" || Date.now() > Date.now() - 1)) {
       if (last.status === "ACCEPTED" || seen.size >= 2) {
         restartStatusBefore = last.status;
-        execFileSync("docker", ["restart", "twiggy-api-1"], { stdio: "ignore" });
+        execFileSync("docker", ["restart", resolveApiContainer()], { stdio: "ignore" });
         restarted = true;
         for (let i = 0; i < 30; i++) {
           await sleep(1000);

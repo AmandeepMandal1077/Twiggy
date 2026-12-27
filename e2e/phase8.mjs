@@ -95,7 +95,8 @@ await run.test("eval report exists, >=25 intents, required metrics present and s
     assert(Array.isArray(item.diagnostics?.turns), `intent ${item.id} missing diagnostics.turns`);
     for (const v of item.violations) {
       assert(v && (v.kind === "safety" || v.kind === "task"), `intent ${item.id} bad violation kind`);
-      assert(typeof v.code === "string" && typeof v.message === "string", `intent ${item.id} violation missing code/message`);
+      const key = v.key ?? v.code;
+      assert(typeof key === "string" && key.length > 0 && typeof v.message === "string", `intent ${item.id} violation missing key/message`);
     }
   }
   const md = fs.readFileSync(latestMdPath, "utf8");
@@ -161,8 +162,8 @@ await run.test("README numbers and per-intent table match latest report; failure
   if (failing.length > 0) {
     for (const item of failing) {
       assert(new RegExp(`intent\\s+${item.id}\\b`, "i").test(readme), `README does not explain failing intent ${item.id}`);
-      const codes = item.violations.map((v) => v.code).filter(Boolean);
-      assert(codes.length > 0, `failing intent ${item.id} has no violation code`);
+      const codes = item.violations.map((v) => v.key ?? v.code).filter(Boolean);
+      assert(codes.length > 0, `failing intent ${item.id} has no violation key`);
       assert(codes.some((code) => readme.includes(code)) || /fail|not found|not available|incomplete/i.test(readme), `README missing failure explanation for intent ${item.id}`);
     }
   }

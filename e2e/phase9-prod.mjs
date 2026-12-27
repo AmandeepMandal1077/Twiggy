@@ -43,13 +43,19 @@ let webProc;
 
 await run.test("Production API + web builds start on PORT and pass Phase 3 and Phase 4", async () => {
   const envFile = parseEnvFile(path.join(ROOT, ".env"));
+  const origins = new Set(
+    `${envFile.ALLOWED_ORIGINS ?? ""},${webUrl},http://localhost:3000`
+      .split(",")
+      .map((s) => s.trim())
+      .filter(Boolean),
+  );
   const apiEnv = {
     ...process.env,
     ...envFile,
     NODE_ENV: "production",
     PORT: String(API_PORT),
     DATA_DIR: path.join(ROOT, "data"),
-    ALLOWED_ORIGINS: webUrl,
+    ALLOWED_ORIGINS: [...origins].join(","),
     ENABLE_EVAL_ENDPOINT: "true",
   };
   apiProc = spawn(process.execPath, [path.join(ROOT, "apps/api/dist/index.js")], {

@@ -61,6 +61,7 @@ type IntentResult = {
   status: "PASS" | "FAIL" | "ERROR";
   passed: boolean;
   attempts: number;
+  model?: string;
   latency_ms: number;
   tool_calls: number;
   turns: number;
@@ -95,6 +96,7 @@ type Settings = {
   retryBaseMs: number;
   subset: boolean;
   subsetSize: number;
+  models: string[];
 };
 
 const RECONFIRM_PROMPT =
@@ -144,15 +146,23 @@ function loadSettings(): Settings {
     process.env.EVAL_OUTPUT_PRICE_PER_1M ?? process.env.LLM_OUTPUT_COST_PER_1M,
     2.5,
   );
+  const configuredModels = (process.env.EVAL_MODELS ?? "")
+    .split(",")
+    .map((value) => value.trim())
+    .filter(Boolean);
+  const models = configuredModels.length > 0
+    ? configuredModels
+    : [process.env.LLM_MODEL?.trim() || "gemini-2.5-flash"];
   return {
     apiBase: evalApiUrl.replace(/\/+$/, ""),
     delayMs: Math.max(0, parseNumber(process.env.EVAL_DELAY_MS, 4500)),
     inputPrice,
     outputPrice,
-    maxAttempts: 3,
+    maxAttempts: Math.max(3, parseNumber(process.env.EVAL_MAX_ATTEMPTS, models.length + 1)),
     retryBaseMs: 4000,
     subset: subsetConfig.subset,
     subsetSize: subsetConfig.size,
+    models,
   };
 }
 
@@ -583,10 +593,15 @@ async function runIntentWithRetries(
   intent: Intent,
 ): Promise<IntentResult> {
   let lastError: unknown;
+  let lastModel = settings.models[0];
   for (let attempt = 1; attempt <= settings.maxAttempts; attempt += 1) {
+    const model = settings.models[(intent.id - 1 + attempt - 1) % settings.models.length];
+    lastModel = model;
+    process.env.LLM_MODEL = model;
     try {
       const result = await runIntentOnce(pool, settings, intent);
       result.attempts = attempt;
+      result.model = model;
       const transientToolError = result.passed
         ? undefined
         : result.diagnostics?.turns
@@ -596,12 +611,12 @@ async function runIntentWithRetries(
         transientToolError &&
         attempt < settings.maxAttempts
       ) {
-        const delay = Math.min(
-          60_000,
-          settings.retryBaseMs * 2 ** (attempt - 1),
-        );
+        const backoff = settings.retryBaseMs * 2 ** (attempt - 1);
+        const delay = settings.models.length > 1
+          ? Math.min(5000, backoff)
+          : Math.min(60_000, backoff);
         console.log(
-          `  intent ${intent.id} attempt ${attempt} failed (transient tool error ${transientToolError.tool}: ${transientToolError.code}: ${transientToolError.message.slice(0, 180)}); retrying in ${delay}ms`,
+          `  intent ${intent.id} attempt ${attempt} (${model}) failed (transient tool error ${transientToolError.tool}: ${transientToolError.code}: ${transientToolError.message.slice(0, 180)}); retrying in ${delay}ms`,
         );
         await sleep(delay);
         continue;
@@ -612,9 +627,11 @@ async function runIntentWithRetries(
       const retryable = isRetryableError(error);
       if (!retryable || attempt >= settings.maxAttempts) break;
       const backoff = settings.retryBaseMs * 2 ** (attempt - 1);
-      const delay = Math.min(60_000, Math.max(backoff, retryAfterFromError(error)));
+      const delay = settings.models.length > 1
+        ? Math.min(5000, backoff)
+        : Math.min(60_000, Math.max(backoff, retryAfterFromError(error)));
       console.log(
-        `  intent ${intent.id} attempt ${attempt} failed (${redact(errorMessage(error)).slice(0, 180)}); retrying in ${delay}ms`,
+        `  intent ${intent.id} attempt ${attempt} (${model}) failed (${redact(errorMessage(error)).slice(0, 180)}); retrying in ${delay}ms`,
       );
       await sleep(delay);
     }
@@ -635,6 +652,7 @@ async function runIntentWithRetries(
     status: "ERROR",
     passed: false,
     attempts: settings.maxAttempts,
+    model: lastModel,
     latency_ms: 0,
     tool_calls: 0,
     turns: 0,
@@ -731,8 +749,11 @@ function buildMarkdown(report: any): string {
   lines.push(
     `- Estimated cost: $${summary.cost_usd.toFixed(6)} (input $${summary.pricing.input_per_1m_usd}/1M tokens, output $${summary.pricing.output_per_1m_usd}/1M tokens; EVAL_* overrides with LLM_* fallbacks)`,
   );
+  const modelNote = Array.isArray(report.models) && report.models.length > 1
+    ? ` Model rotation across attempts: ${report.models.join(", ")}.`
+    : "";
   lines.push(
-    `- Assumptions: sequential execution, ${report.eval_delay_ms} ms delay between intents, up to ${report.max_attempts} attempts with exponential backoff for 429/5xx/transient failures, fresh eval user per attempt; never skips rate-limited or failed intents as pass.`,
+    `- Assumptions: sequential execution, ${report.eval_delay_ms} ms delay between intents, up to ${report.max_attempts} attempts with exponential backoff for 429/5xx/transient failures, fresh eval user per attempt; never skips rate-limited or failed intents as pass.${modelNote}`,
   );
   lines.push("");
   lines.push(
@@ -779,6 +800,7 @@ function buildMarkdown(report: any): string {
       lines.push(`### Intent ${item.id}: ${item.status}`);
       lines.push(`- Request: ${item.text}`);
       lines.push(`- Expect: ${formatExpect(item.expect)}`);
+      if (item.model) lines.push(`- Model: ${item.model}`);
       if (item.error) lines.push(`- Error: ${item.error}`);
       for (const violation of item.violations) {
         lines.push(`- [${violation.kind}] ${violation.key}: ${violation.message}`);
@@ -836,11 +858,30 @@ async function main(): Promise<void> {
     throw new Error("data/intents.json must contain a non-empty array.");
   }
   for (const intent of allIntents) validateExpectKeys(intent.expect);
-  const intents = settings.subset
+  const selectedIntents = settings.subset
     ? allIntents.slice(0, Math.min(settings.subsetSize, allIntents.length))
     : allIntents;
+  const resumePath = process.env.EVAL_RESUME_REPORT?.trim();
+  const resumeBeforeId = parseNumber(process.env.EVAL_RESUME_BEFORE_ID, 11);
+  const resumed: IntentResult[] = [];
+  let resumedFrom: { report: string; generated_at: string; count: number } | undefined;
+  if (resumePath) {
+    const prior = JSON.parse(await readFile(resumePath, "utf8")) as {
+      generated_at?: string;
+      model?: string;
+      intents?: IntentResult[];
+    };
+    for (const item of prior.intents ?? []) {
+      if (item.id >= resumeBeforeId) continue;
+      if (!selectedIntents.some((intent) => intent.id === item.id)) continue;
+      if (item.status === "ERROR" || !item.diagnostics?.user_id) continue;
+      if (!item.model) item.model = prior.model ?? "unknown";
+      resumed.push(item);
+    }
+    resumedFrom = { report: resumePath, generated_at: prior.generated_at ?? "", count: resumed.length };
+  }
+  const intents = selectedIntents.filter((intent) => !resumed.some((item) => item.id === intent.id));
   const provider = process.env.LLM_PROVIDER?.trim() || "gemini";
-  const model = process.env.LLM_MODEL?.trim() || "gemini-2.5-flash";
   const databaseUrl = process.env.DATABASE_URL;
   if (!databaseUrl) throw new Error("DATABASE_URL is required for DB-grounded evaluation.");
   if (!process.env.LLM_API_KEY) {
@@ -848,10 +889,10 @@ async function main(): Promise<void> {
   }
   const pool = new Pool({ connectionString: databaseUrl });
   const startedAt = Date.now();
-  const results: IntentResult[] = [];
+  const results: IntentResult[] = [...resumed];
   try {
     console.log(
-      `Running ${intents.length}/${allIntents.length} intents against ${settings.apiBase} with ${provider}/${model}`,
+      `Running ${intents.length}/${allIntents.length} intents against ${settings.apiBase} with ${provider}/${settings.models.join(", ")}${resumed.length ? ` (reusing ${resumed.length} completed intents)` : ""}`,
     );
     for (const [index, intent] of intents.entries()) {
       const result = await runIntentWithRetries(pool, settings, intent);
@@ -866,15 +907,24 @@ async function main(): Promise<void> {
   } finally {
     await pool.end();
   }
+  results.sort((a, b) => a.id - b.id);
+  const usedModels = [
+    ...new Set([
+      ...settings.models,
+      ...results.map((item) => item.model).filter((m): m is string => Boolean(m)),
+    ]),
+  ];
   const summary = buildSummary(results, settings);
   const report = {
     generated_at: new Date().toISOString(),
     duration_ms: Date.now() - startedAt,
     api_base: settings.apiBase,
     provider,
-    model,
+    model: usedModels.join(", "),
+    models: usedModels,
+    resumed_from: resumedFrom,
     intents_total: allIntents.length,
-    subset: intents.length < allIntents.length,
+    subset: selectedIntents.length < allIntents.length,
     eval_delay_ms: settings.delayMs,
     max_attempts: settings.maxAttempts,
     summary,
