@@ -679,6 +679,7 @@ async function getMenu(
     .where(eq(dishes.restaurantId, restaurantId));
 
   let hiddenDishCount = 0;
+  const hiddenDishes: { name: string; reason: string }[] = [];
   const visibleDishes = [];
 
   for (const dish of allDishes) {
@@ -708,6 +709,7 @@ async function getMenu(
 
     if (!check.ok) {
       hiddenDishCount += 1;
+      hiddenDishes.push({ name: dish.name, reason: check.message });
       continue;
     }
 
@@ -745,6 +747,7 @@ async function getMenu(
     },
     dishes: visibleDishes,
     hidden_dish_count: hiddenDishCount,
+    hidden_dishes: hiddenDishes,
   };
 }
 

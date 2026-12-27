@@ -212,7 +212,7 @@ export function createMcpServer(auth: McpAuthContext): McpServer {
   server.registerTool(
     "preview_order",
     {
-      description: `Shows the user what they are about to order. Pass budget_inr whenever the user gave a spending limit. Always show the preview and wait for an explicit yes before place_order. ${DATA_NOTICE}`,
+      description: `Shows the user what they are about to order. Pass budget_inr ONLY when the user explicitly stated a spending limit in this chat; never pass the profile default budget as budget_inr. Always show the preview and wait for an explicit yes before place_order. ${DATA_NOTICE}`,
       inputSchema: previewOrderInputSchema,
       outputSchema: previewOrderOutputSchema,
     },

@@ -11,7 +11,7 @@
     "db:generate": "drizzle-kit generate",
     "db:migrate": "drizzle-kit migrate",
     "seed": "tsx src/db/seed.ts",
-    "test": "tsx --test"
+    "test": "tsx --test --test-concurrency=1 tests/guardrails.test.ts tests/orders-flow.test.ts tests/mcp-contract.test.ts"
   },
   "keywords": [],
   "author": "",

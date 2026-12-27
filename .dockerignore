@@ -2,6 +2,16 @@ node_modules
 **/node_modules
 dist
 **/dist
+.next
+**/.next
 .git
 .env
+.env.*
+!.env.example
 seed-report.json
+eval/results
+e2e/evidence
+.pnpm-store
+*.log
+.playwright-mcp
+test.cpp

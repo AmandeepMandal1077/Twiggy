@@ -11,7 +11,7 @@
     "db:migrate": "pnpm --filter @twiggy/api db:migrate",
     "seed": "pnpm shared:build && pnpm --filter @twiggy/api seed",
     "test": "pnpm shared:build && pnpm --filter @twiggy/api test",
-    "eval": "pnpm shared:build && pnpm --filter @twiggy/eval run start"
+    "eval": "pnpm shared:build && pnpm --filter @twiggy/eval eval"
   },
   "keywords": [],
   "author": "",
