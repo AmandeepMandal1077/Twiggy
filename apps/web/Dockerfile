@@ -16,6 +16,8 @@ CMD ["sh", "-c", "pnpm --filter @twiggy/shared build && pnpm --filter @twiggy/we
 FROM base AS builder
 COPY . .
 ENV NEXT_TELEMETRY_DISABLED=1
+ARG API_URL=http://api:3001
+ENV API_URL=$API_URL
 RUN pnpm --filter @twiggy/shared build && pnpm --filter @twiggy/web build
 
 FROM node:24-alpine AS prod
